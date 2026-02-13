@@ -3,6 +3,11 @@
 TimeStack is a desktop multi-timer app built with **Tauri 2 + Vite**.
 It is designed for tracking many timers across multiple boards with label-based organization.
 
+## Download
+
+- Latest release: [v0.1.0](https://github.com/ahmedsaptan/timestack/releases/tag/v0.1.0)
+- All releases: [https://github.com/ahmedsaptan/timestack/releases](https://github.com/ahmedsaptan/timestack/releases)
+
 ## Features
 
 - Multiple boards
@@ -80,4 +85,3 @@ Application state is saved in `timestack.db` under Tauri `app_data_dir` and incl
 
 This repo is ready for local development and macOS DMG packaging.
 For Mac App Store distribution, signing/notarization/sandbox entitlements are still required.
-# timestack
