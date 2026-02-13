@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TimeStack</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div class="bg-layer" aria-hidden="true"></div>
+
+    <main class="stage">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Boarded timer studio</p>
+          <h1>TimeStack</h1>
+        </div>
+        <div class="top-actions">
+          <button id="open-board-btn" type="button" class="add-btn subtle">+ Board</button>
+          <button id="open-timer-btn" type="button" class="add-btn">+ Timer</button>
+        </div>
+      </header>
+
+      <section id="no-board-state" class="empty-state" aria-live="polite">
+        <p class="empty-title">No boards yet</p>
+        <p class="empty-copy">Create your first board, then add as many timers as you want.</p>
+        <button id="empty-create-board" type="button" class="ghost-add">+ Create First Board</button>
+      </section>
+
+      <section id="board-workspace" class="board-workspace hidden" aria-live="polite">
+        <div id="boards" class="boards-strip"></div>
+
+        <header class="board-head">
+          <div>
+            <p class="eyebrow">Active board</p>
+            <h2 id="active-board-name">Board</h2>
+          </div>
+          <div class="board-actions">
+            <button id="open-labels-btn" type="button" class="ghost-btn">Manage Labels</button>
+            <button id="reset-board-btn" type="button" class="ghost-btn">Reset All Timers</button>
+            <button id="delete-board-btn" type="button" class="ghost-btn danger">Delete Board</button>
+          </div>
+        </header>
+
+        <section id="board-empty-state" class="board-empty-state">
+          <p>This board is empty. Add the first timer.</p>
+          <button id="board-empty-add-timer" type="button" class="ghost-add">+ Add Timer</button>
+        </section>
+
+        <section id="timers" class="timers-grid"></section>
+
+        <section id="analytics-panel" class="analytics-panel">
+          <header class="analytics-head">
+            <h3>Timer Evaluation</h3>
+            <p class="analytics-note">Live histogram across all timer cards</p>
+          </header>
+          <div id="analytics-summary" class="analytics-summary"></div>
+          <div id="analytics-bars" class="analytics-bars"></div>
+        </section>
+      </section>
+    </main>
+
+    <button id="fab" type="button" class="fab" aria-label="Add">
+      <span>+</span>
+    </button>
+
+    <div id="board-backdrop" class="composer-backdrop" hidden>
+      <section class="composer" role="dialog" aria-modal="true" aria-label="Create board">
+        <header class="composer-head">
+          <h2>New board</h2>
+          <button id="close-board-composer" type="button" class="close-btn" aria-label="Close">x</button>
+        </header>
+
+        <form id="create-board-form" class="composer-form single-form">
+          <label>
+            Board name
+            <input id="board-name" name="name" type="text" placeholder="Workday" maxlength="40" />
+          </label>
+          <p id="board-form-error" class="form-error" hidden></p>
+          <button type="submit" class="submit-btn">Create board</button>
+        </form>
+      </section>
+    </div>
+
+    <div id="timer-backdrop" class="composer-backdrop" hidden>
+      <section class="composer" role="dialog" aria-modal="true" aria-label="Create timer">
+        <header class="composer-head">
+          <h2 id="timer-composer-title">New timer</h2>
+          <button id="close-timer-composer" type="button" class="close-btn" aria-label="Close">x</button>
+        </header>
+
+        <form id="create-timer-form" class="composer-form">
+          <label>
+            Name
+            <input id="timer-name" name="name" type="text" placeholder="Design Sprint" maxlength="40" />
+          </label>
+
+          <label>
+            Mode
+            <select id="timer-mode" name="mode">
+              <option value="countup">Count up</option>
+              <option value="countdown">Countdown</option>
+            </select>
+          </label>
+
+          <div class="time-row">
+            <label>
+              Hours
+              <input id="timer-hours" name="hours" type="number" min="0" value="0" />
+            </label>
+            <label>
+              Minutes
+              <input id="timer-minutes" name="minutes" type="number" min="0" max="59" value="0" />
+            </label>
+            <label>
+              Seconds
+              <input id="timer-seconds" name="seconds" type="number" min="0" max="59" value="0" />
+            </label>
+          </div>
+
+          <section class="timer-label-picker">
+            <p class="picker-title">Select labels</p>
+            <div id="timer-label-options" class="timer-label-options"></div>
+          </section>
+
+          <p id="timer-form-error" class="form-error" hidden></p>
+          <button id="timer-submit-btn" type="submit" class="submit-btn">Add to board</button>
+        </form>
+      </section>
+    </div>
+
+    <div id="labels-backdrop" class="composer-backdrop" hidden>
+      <section class="composer labels-composer" role="dialog" aria-modal="true" aria-label="Manage labels">
+        <header class="composer-head">
+          <div>
+            <h2>Manage labels</h2>
+            <p id="labels-board-name" class="eyebrow">Board</p>
+          </div>
+          <button id="close-labels-composer" type="button" class="close-btn" aria-label="Close">x</button>
+        </header>
+
+        <section class="labels-panel" aria-label="Board labels">
+          <header class="labels-head">
+            <h3>Labels</h3>
+            <p id="labels-count" class="labels-count">0 labels</p>
+          </header>
+          <form id="create-label-form" class="label-manager-form">
+            <input id="label-name" name="name" type="text" maxlength="20" placeholder="Label name" />
+            <input id="label-color" name="color" type="color" value="#2e7cff" />
+            <button type="submit" class="label-submit">Add Label</button>
+          </form>
+          <p id="label-form-error" class="form-error label-error" hidden></p>
+          <div id="board-labels" class="board-labels"></div>
+        </section>
+      </section>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
