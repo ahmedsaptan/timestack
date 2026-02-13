@@ -22,10 +22,16 @@ const fabBtn = document.querySelector("#fab");
 const boardBackdropEl = document.querySelector("#board-backdrop");
 const timerBackdropEl = document.querySelector("#timer-backdrop");
 const labelsBackdropEl = document.querySelector("#labels-backdrop");
+const confirmBackdropEl = document.querySelector("#confirm-backdrop");
 const closeBoardComposerBtn = document.querySelector("#close-board-composer");
 const closeTimerComposerBtn = document.querySelector("#close-timer-composer");
 const closeLabelsComposerBtn = document.querySelector("#close-labels-composer");
+const closeConfirmBtn = document.querySelector("#confirm-close");
 const labelsBoardNameEl = document.querySelector("#labels-board-name");
+const confirmTitleEl = document.querySelector("#confirm-title");
+const confirmMessageEl = document.querySelector("#confirm-message");
+const confirmCancelBtn = document.querySelector("#confirm-cancel");
+const confirmAcceptBtn = document.querySelector("#confirm-accept");
 
 const boardForm = document.querySelector("#create-board-form");
 const boardErrorEl = document.querySelector("#board-form-error");
@@ -47,6 +53,7 @@ const state = {
 
 const palette = ["#ff445c", "#2e7cff", "#1fe197", "#bb57ff", "#ffc54a", "#36d5ff", "#6776ff"];
 const DEFAULT_TIMER_COLOR = "#2e7cff";
+const TIMER_DELETE_ANIMATION_MS = 260;
 const colorPattern = /^#[0-9a-f]{6}$/i;
 const tauriInvoke = window.__TAURI__?.core?.invoke || null;
 
@@ -54,9 +61,7 @@ let hasPendingSave = false;
 let isSaving = false;
 let timerComposerMode = "create";
 let editingTimerId = null;
-let dragTimerId = null;
-let dropTargetId = null;
-let dropPosition = "before";
+let pendingDeleteBoardId = null;
 
 const toSeconds = (hours, minutes, seconds) => (hours * 3600) + (minutes * 60) + seconds;
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
@@ -257,21 +262,6 @@ const getRingProgress = (timer) => {
   return (timer.elapsedSeconds % loop) / loop;
 };
 
-const clearDropMarkers = () => {
-  timersEl.querySelectorAll(".drop-before, .drop-after").forEach((element) => {
-    element.classList.remove("drop-before", "drop-after");
-  });
-};
-
-const clearDragState = () => {
-  dragTimerId = null;
-  dropTargetId = null;
-  dropPosition = "before";
-  timersEl.querySelectorAll(".drop-before, .drop-after, .dragging").forEach((element) => {
-    element.classList.remove("drop-before", "drop-after", "dragging");
-  });
-};
-
 const getTimerEvaluationSeconds = (timer) => Math.max(0, getShownSeconds(timer));
 
 const createStatCard = (label, value) => {
@@ -433,6 +423,39 @@ const openBoardComposer = () => {
 const closeBoardComposer = () => {
   boardBackdropEl.hidden = true;
   hideBoardError();
+};
+
+const openDeleteBoardConfirm = (board) => {
+  pendingDeleteBoardId = board.id;
+  confirmTitleEl.textContent = `Delete "${board.name}"?`;
+  confirmMessageEl.textContent = "This will remove the board and all timers inside it. This action cannot be undone.";
+  confirmBackdropEl.hidden = false;
+  setTimeout(() => {
+    confirmAcceptBtn?.focus();
+  }, 0);
+};
+
+const closeDeleteBoardConfirm = () => {
+  pendingDeleteBoardId = null;
+  confirmBackdropEl.hidden = true;
+};
+
+const commitDeleteBoard = () => {
+  if (pendingDeleteBoardId === null) {
+    return;
+  }
+
+  const index = state.boards.findIndex((board) => board.id === pendingDeleteBoardId);
+  if (index === -1) {
+    closeDeleteBoardConfirm();
+    return;
+  }
+
+  state.boards.splice(index, 1);
+  state.activeBoardId = state.boards[index]?.id || state.boards[index - 1]?.id || null;
+  closeDeleteBoardConfirm();
+  markStateDirty();
+  renderWorkspace();
 };
 
 const renderTimerLabelOptions = (board, selectedLabelIds = []) => {
@@ -624,11 +647,38 @@ const buildControlButton = ({ label, action, className = "control-btn", disabled
   return button;
 };
 
+const animateActionFeedback = (card, action, button = null) => {
+  if (button) {
+    button.classList.remove("btn-pop");
+    void button.offsetWidth;
+    button.classList.add("btn-pop");
+  }
+
+  let className = "";
+  if (action === "toggle-running") {
+    className = "action-flash";
+  } else if (action === "reset-timer") {
+    className = "action-reset";
+  }
+
+  if (!className) {
+    return;
+  }
+
+  const orb = card.querySelector(".timer-orb");
+  if (!orb) {
+    return;
+  }
+
+  orb.classList.remove("action-flash", "action-reset");
+  void orb.offsetWidth;
+  orb.classList.add(className);
+};
+
 const renderTimerCard = (board, timer, index) => {
   const card = document.createElement("article");
   card.className = "timer-card";
   card.dataset.timerId = String(timer.id);
-  card.draggable = true;
   const timerColors = getTimerColors(board, timer);
   card.style.setProperty("--timer-color", timerColors.primary);
   card.style.setProperty("--timer-progress-stops", buildTimerProgressStops(timerColors.ringColors, getRingProgress(timer)));
@@ -825,25 +875,37 @@ const resetBoardTimers = (board) => {
   markStateDirty();
 };
 
-const moveTimerByDrop = (board, draggedId, targetId, position) => {
-  const fromIndex = board.timers.findIndex((timer) => timer.id === draggedId);
-  const toIndexRaw = board.timers.findIndex((timer) => timer.id === targetId);
-
-  if (fromIndex === -1 || toIndexRaw === -1 || fromIndex === toIndexRaw) {
-    return false;
+const deleteTimerWithAnimation = (board, timer, card) => {
+  if (!card || card.classList.contains("deleting")) {
+    return;
   }
 
-  const [dragged] = board.timers.splice(fromIndex, 1);
-  let toIndex = toIndexRaw;
+  card.classList.add("deleting");
+  card.querySelectorAll(".control-btn").forEach((button) => {
+    button.disabled = true;
+  });
 
-  if (fromIndex < toIndex) {
-    toIndex -= 1;
-  }
+  timer.running = false;
 
-  const insertIndex = position === "after" ? toIndex + 1 : toIndex;
-  board.timers.splice(clamp(insertIndex, 0, board.timers.length), 0, dragged);
-  markStateDirty();
-  return true;
+  window.setTimeout(() => {
+    const activeBoard = getActiveBoard();
+    if (!activeBoard || activeBoard.id !== board.id) {
+      return;
+    }
+
+    const index = activeBoard.timers.findIndex((entry) => entry.id === timer.id);
+    if (index === -1) {
+      return;
+    }
+
+    activeBoard.timers.splice(index, 1);
+    if (editingTimerId === timer.id && !timerBackdropEl.hidden) {
+      closeTimerComposer();
+    }
+
+    markStateDirty();
+    renderWorkspace();
+  }, TIMER_DELETE_ANIMATION_MS);
 };
 
 const addBoardLabel = (board, name, color) => {
@@ -1073,6 +1135,9 @@ fabBtn.addEventListener("click", () => {
 closeBoardComposerBtn.addEventListener("click", closeBoardComposer);
 closeTimerComposerBtn.addEventListener("click", closeTimerComposer);
 closeLabelsComposerBtn.addEventListener("click", closeLabelsComposer);
+closeConfirmBtn.addEventListener("click", closeDeleteBoardConfirm);
+confirmCancelBtn.addEventListener("click", closeDeleteBoardConfirm);
+confirmAcceptBtn.addEventListener("click", commitDeleteBoard);
 
 boardBackdropEl.addEventListener("click", (event) => {
   if (event.target === boardBackdropEl) {
@@ -1092,8 +1157,19 @@ labelsBackdropEl.addEventListener("click", (event) => {
   }
 });
 
+confirmBackdropEl.addEventListener("click", (event) => {
+  if (event.target === confirmBackdropEl) {
+    closeDeleteBoardConfirm();
+  }
+});
+
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") {
+    return;
+  }
+
+  if (!confirmBackdropEl.hidden) {
+    closeDeleteBoardConfirm();
     return;
   }
 
@@ -1338,125 +1414,7 @@ deleteBoardBtn.addEventListener("click", () => {
     return;
   }
 
-  const ok = window.confirm(`Delete board \"${activeBoard.name}\" and all its timers?`);
-  if (!ok) {
-    return;
-  }
-
-  const index = state.boards.findIndex((board) => board.id === activeBoard.id);
-  if (index === -1) {
-    return;
-  }
-
-  state.boards.splice(index, 1);
-  state.activeBoardId = state.boards[index]?.id || state.boards[index - 1]?.id || null;
-  markStateDirty();
-  renderWorkspace();
-});
-
-timersEl.addEventListener("dragstart", (event) => {
-  const card = event.target.closest("[data-timer-id]");
-  if (!card) {
-    return;
-  }
-
-  // Prevent dragging when grabbing action buttons.
-  if (event.target.closest(".timer-controls")) {
-    event.preventDefault();
-    return;
-  }
-
-  const timerId = Number(card.dataset.timerId);
-  if (!Number.isFinite(timerId)) {
-    return;
-  }
-
-  dragTimerId = timerId;
-  card.classList.add("dragging");
-
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", String(timerId));
-  }
-});
-
-timersEl.addEventListener("dragover", (event) => {
-  const activeBoard = ensureActiveBoard();
-  if (!activeBoard || dragTimerId === null) {
-    return;
-  }
-
-  event.preventDefault();
-
-  const targetCard = event.target.closest("[data-timer-id]");
-  if (!targetCard) {
-    clearDropMarkers();
-    dropTargetId = null;
-    return;
-  }
-
-  const targetId = Number(targetCard.dataset.timerId);
-  if (!Number.isFinite(targetId) || targetId === dragTimerId) {
-    clearDropMarkers();
-    dropTargetId = null;
-    return;
-  }
-
-  const rect = targetCard.getBoundingClientRect();
-  const after = event.clientX > (rect.left + (rect.width / 2));
-
-  clearDropMarkers();
-  targetCard.classList.add(after ? "drop-after" : "drop-before");
-  dropTargetId = targetId;
-  dropPosition = after ? "after" : "before";
-});
-
-timersEl.addEventListener("drop", (event) => {
-  const activeBoard = ensureActiveBoard();
-  if (!activeBoard) {
-    clearDragState();
-    return;
-  }
-
-  event.preventDefault();
-
-  const draggedId = dragTimerId ?? Number(event.dataTransfer?.getData("text/plain"));
-  if (!Number.isFinite(draggedId)) {
-    clearDragState();
-    return;
-  }
-
-  let targetId = dropTargetId;
-  let position = dropPosition;
-
-  const targetCard = event.target.closest("[data-timer-id]");
-  if (targetCard) {
-    const parsed = Number(targetCard.dataset.timerId);
-    if (Number.isFinite(parsed)) {
-      targetId = parsed;
-      const rect = targetCard.getBoundingClientRect();
-      const after = event.clientX > (rect.left + (rect.width / 2));
-      position = after ? "after" : "before";
-    }
-  } else if (activeBoard.timers.length > 0) {
-    targetId = activeBoard.timers[activeBoard.timers.length - 1].id;
-    position = "after";
-  }
-
-  if (targetId !== null && targetId !== draggedId) {
-    const moved = moveTimerByDrop(activeBoard, draggedId, targetId, position);
-    if (moved) {
-      renderWorkspace();
-      clearDragState();
-      return;
-    }
-  }
-
-  clearDragState();
-});
-
-timersEl.addEventListener("dragend", () => {
-  clearDragState();
+  openDeleteBoardConfirm(activeBoard);
 });
 
 timersEl.addEventListener("click", (event) => {
@@ -1486,6 +1444,10 @@ timersEl.addEventListener("click", (event) => {
     return;
   }
 
+  if (actionEl instanceof HTMLButtonElement) {
+    animateActionFeedback(card, action, actionEl);
+  }
+
   if (action === "toggle-running") {
     startPauseTimer(timer);
     refreshTimerVisuals(activeBoard);
@@ -1504,15 +1466,7 @@ timersEl.addEventListener("click", (event) => {
   }
 
   if (action === "delete-timer") {
-    const index = activeBoard.timers.findIndex((entry) => entry.id === timer.id);
-    if (index !== -1) {
-      activeBoard.timers.splice(index, 1);
-      if (editingTimerId === timer.id && !timerBackdropEl.hidden) {
-        closeTimerComposer();
-      }
-      markStateDirty();
-      renderWorkspace();
-    }
+    deleteTimerWithAnimation(activeBoard, timer, card);
     return;
   }
 

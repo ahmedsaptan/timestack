@@ -155,6 +155,20 @@
       </section>
     </div>
 
+    <div id="confirm-backdrop" class="composer-backdrop" hidden>
+      <section class="composer confirm-composer" role="dialog" aria-modal="true" aria-label="Confirm board deletion">
+        <header class="composer-head">
+          <h2 id="confirm-title">Delete board</h2>
+          <button id="confirm-close" type="button" class="close-btn" aria-label="Close">x</button>
+        </header>
+        <p id="confirm-message" class="confirm-message"></p>
+        <div class="confirm-actions">
+          <button id="confirm-cancel" type="button" class="ghost-btn">Cancel</button>
+          <button id="confirm-accept" type="button" class="ghost-btn danger">Delete</button>
+        </div>
+      </section>
+    </div>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

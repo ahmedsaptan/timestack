@@ -97,6 +97,29 @@ select {
   cursor: pointer;
 }
 
+.add-btn,
+.ghost-add,
+.fab,
+.submit-btn,
+.close-btn,
+.control-btn,
+.ghost-btn,
+.board-chip,
+.label-submit {
+  transition: transform 160ms ease, box-shadow 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+
+.add-btn:active,
+.ghost-add:active,
+.submit-btn:active,
+.close-btn:active,
+.control-btn:active,
+.ghost-btn:active,
+.board-chip:active,
+.label-submit:active {
+  transform: translateY(1px) scale(0.97);
+}
+
 .add-btn {
   display: inline-flex;
   align-items: center;
@@ -355,34 +378,47 @@ select {
   --timer-color: #2e7cff;
   --timer-progress-stops: var(--timer-color) 0turn 0turn, rgba(110, 130, 190, 0.18) 0turn 1turn;
   --p: 0;
+  position: relative;
+  overflow: hidden;
   border-radius: 24px;
   padding: 0.85rem;
-  background: linear-gradient(150deg, rgba(8, 12, 22, 0.94), rgba(12, 16, 30, 0.86));
+  background: linear-gradient(155deg, rgba(8, 12, 22, 0.97), rgba(12, 16, 30, 0.9));
   border: 1px solid rgba(152, 176, 230, 0.24);
   display: grid;
   gap: 0.7rem;
   justify-items: center;
+  align-content: start;
   transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
-  cursor: grab;
+  cursor: default;
+}
+
+.timer-card::before {
+  content: "";
+  position: absolute;
+  inset: -28%;
+  background: radial-gradient(circle at 18% 10%, color-mix(in hsl, var(--timer-color) 50%, transparent), transparent 46%);
+  opacity: 0.34;
+  pointer-events: none;
+}
+
+.timer-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid rgba(180, 206, 255, 0.07);
+  pointer-events: none;
+}
+
+.timer-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in hsl, var(--timer-color) 45%, rgba(186, 208, 255, 0.48));
+  box-shadow: 0 12px 26px rgba(3, 9, 22, 0.45), 0 0 22px color-mix(in hsl, var(--timer-color) 30%, transparent);
 }
 
 .timer-card.entering {
   animation: floatIn 420ms cubic-bezier(0.3, 0.9, 0.2, 1) both;
   animation-delay: calc(var(--index) * 55ms);
-}
-
-.timer-card.dragging {
-  opacity: 0.42;
-  transform: scale(0.98);
-  cursor: grabbing;
-}
-
-.timer-card.drop-before {
-  box-shadow: inset 0 4px 0 rgba(124, 177, 255, 0.9), 0 0 0 1px rgba(124, 177, 255, 0.3);
-}
-
-.timer-card.drop-after {
-  box-shadow: inset 0 -4px 0 rgba(124, 177, 255, 0.9), 0 0 0 1px rgba(124, 177, 255, 0.3);
 }
 
 .timer-card.running {
@@ -401,32 +437,49 @@ select {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 10px 25px rgba(0, 0, 0, 0.45), 0 0 28px rgba(57, 129, 255, 0.2);
 }
 
+.timer-orb.action-flash {
+  animation: orbActionFlash 380ms ease;
+}
+
+.timer-orb.action-reset {
+  animation: orbActionReset 430ms ease;
+}
+
 .timer-orb::before {
   content: "";
   position: absolute;
   inset: 8px;
   border-radius: 50%;
-  border: 3px dotted var(--timer-color);
-  opacity: 0.55;
+  border: 1.5px solid color-mix(in hsl, var(--timer-color) 52%, rgba(188, 208, 255, 0.48));
+  box-shadow: inset 0 0 0 1px rgba(16, 26, 48, 0.65);
+  opacity: 0.82;
 }
 
 .timer-orb::after {
   content: "";
   position: absolute;
-  inset: 4px;
+  inset: 6px;
   border-radius: 50%;
-  border: 2px solid transparent;
-  border-top-color: color-mix(in hsl, var(--timer-color) 70%, white 10%);
-  opacity: 0;
+  background: conic-gradient(
+    from -90deg,
+    color-mix(in hsl, var(--timer-color) 85%, white 10%) 0deg,
+    color-mix(in hsl, var(--timer-color) 72%, white 14%) 46deg,
+    transparent 82deg 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  opacity: 0.22;
+  filter: saturate(1.06);
 }
 
 .timer-card.running .timer-orb::before {
-  animation: spin 5s linear infinite;
+  border-color: color-mix(in hsl, var(--timer-color) 70%, rgba(188, 208, 255, 0.4));
+  box-shadow: inset 0 0 0 1px rgba(16, 26, 48, 0.74), 0 0 14px color-mix(in hsl, var(--timer-color) 32%, transparent);
 }
 
 .timer-card.running .timer-orb::after {
-  opacity: 0.85;
-  animation: spin 1.2s linear infinite;
+  opacity: 0.72;
+  animation: spin 3.2s linear infinite;
 }
 
 .orb-core {
@@ -484,6 +537,15 @@ select {
   animation: donePulse 700ms ease-out 1;
 }
 
+.timer-card.deleting {
+  pointer-events: none;
+  animation: cardDelete 260ms cubic-bezier(0.2, 0.85, 0.24, 1) forwards;
+}
+
+.timer-card.deleting .timer-orb {
+  animation: orbDelete 260ms ease forwards;
+}
+
 .timer-controls {
   width: 100%;
   display: flex;
@@ -499,10 +561,15 @@ select {
   color: #dbe7ff;
   border: 1px solid rgba(164, 185, 240, 0.22);
   font-size: 0.75rem;
+  transform-origin: center;
 }
 
 .control-btn:hover {
   background: rgba(182, 202, 255, 0.22);
+}
+
+.control-btn.btn-pop {
+  animation: controlPop 260ms ease;
 }
 
 .control-btn.danger {
@@ -708,6 +775,22 @@ select {
   animation: composerIn 280ms ease-out both;
 }
 
+.confirm-composer {
+  width: min(460px, calc(100% - 2rem));
+}
+
+.confirm-message {
+  margin: 0 0 1rem;
+  color: #b7c6e8;
+  line-height: 1.45;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
 .composer-head {
   display: flex;
   justify-content: space-between;
@@ -878,6 +961,48 @@ select {
   }
 }
 
+@keyframes controlPop {
+  0% {
+    transform: scale(0.9);
+  }
+  45% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes orbActionFlash {
+  0% {
+    transform: scale(0.98);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 8px 18px rgba(0, 0, 0, 0.42), 0 0 0 color-mix(in hsl, var(--timer-color) 40%, transparent);
+  }
+  55% {
+    transform: scale(1.02);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 10px 24px rgba(0, 0, 0, 0.48), 0 0 28px color-mix(in hsl, var(--timer-color) 58%, transparent);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 10px 25px rgba(0, 0, 0, 0.45), 0 0 28px rgba(57, 129, 255, 0.2);
+  }
+}
+
+@keyframes orbActionReset {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  30% {
+    transform: rotate(-4deg) scale(0.99);
+  }
+  65% {
+    transform: rotate(4deg) scale(1.01);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
 @keyframes cardBreath {
   0%, 100% {
     transform: translateY(0);
@@ -886,6 +1011,34 @@ select {
   50% {
     transform: translateY(-1px);
     box-shadow: 0 0 0 1px rgba(130, 158, 228, 0.28), 0 0 18px rgba(84, 122, 214, 0.2);
+  }
+}
+
+@keyframes cardDelete {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    max-height: 420px;
+    margin-bottom: 0;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.92);
+    max-height: 0;
+    margin-bottom: -0.5rem;
+  }
+}
+
+@keyframes orbDelete {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: saturate(100%);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.82);
+    filter: saturate(140%);
   }
 }
 
