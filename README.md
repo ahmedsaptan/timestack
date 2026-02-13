@@ -1,50 +1,83 @@
-# TimeStack (Tauri Starter)
+# TimeStack
 
-A starter desktop app built with Tauri + Vite for creating multiple timers.
+TimeStack is a desktop multi-timer app built with **Tauri 2 + Vite**.
+It is designed for tracking many timers across multiple boards with label-based organization.
 
-## Features in this starter
+## Features
 
 - Multiple boards
 - Unlimited timers per board
-- Per-timer mode: `countdown` or `count up`
-- Per-timer color, reorder, and labels (add/update/delete)
-- Board-level reset-all timers
-- SQLite persistence (boards/timers/labels survive restart)
+- Timer modes: `countup` (default) and `countdown`
+- Manual start/pause for every timer
+- Per-timer actions: edit, reset, delete
+- Label management per board (name + color)
+- Label-aware timer visuals (single or blended colors)
+- Live timer evaluation panel (highest / lowest + histogram)
+- Local persistence using SQLite (stored in app data directory)
 
-## Project structure
+## Tech Stack
 
-- `index.html`: app shell
-- `src/main.js`: timer state and UI behavior
-- `src/style.css`: app styling
-- `src-tauri/src/main.rs`: Tauri entry point
-- `src-tauri/src/lib.rs`: Tauri app bootstrap
-- `src-tauri/tauri.conf.json`: desktop config
-- `src-tauri/capabilities/default.json`: app permissions
+- Frontend: Vanilla JS + CSS + Vite
+- Desktop runtime: Tauri 2 (Rust backend)
+- Data storage: SQLite
 
-## Run locally
+## Project Structure
 
-1. Install dependencies:
+- `index.html` - app shell and dialogs
+- `src/main.js` - UI logic, timer state, board/label management
+- `src/style.css` - styling and animations
+- `src-tauri/src/lib.rs` - Tauri commands + SQLite persistence bridge
+- `src-tauri/tauri.conf.json` - Tauri app and bundling configuration
+
+## Development
+
+### Prerequisites
+
+- Node.js 18+
+- Rust toolchain
+- Tauri system prerequisites for macOS
+
+### Install
 
 ```bash
 npm install
 ```
 
-2. Start desktop app in dev mode:
+### Run desktop app (dev)
 
 ```bash
 npm run tauri:dev
 ```
 
-This starts Vite on `http://localhost:1420` and opens the Tauri desktop window.
-
-## Build frontend only
+### Build frontend only
 
 ```bash
 npm run build
 ```
 
-## Notes
+## Packaging for macOS
 
-- Bundle packaging is disabled right now (`"bundle": { "active": false }`) to keep the starter simple.
-- When you are ready to ship installers, enable bundling and add app icons under `src-tauri/icons`.
-- App state is stored in SQLite file `timestack.db` under Tauri's `app_data_dir`.
+Build the production desktop app and DMG:
+
+```bash
+npm run tauri:build
+```
+
+Generated artifact:
+
+- `src-tauri/target/release/bundle/dmg/TimeStack_0.1.0_aarch64.dmg`
+
+## Data Storage
+
+Application state is saved in `timestack.db` under Tauri `app_data_dir` and includes:
+
+- Boards
+- Timers
+- Labels
+- Active board and id counters
+
+## Current Status
+
+This repo is ready for local development and macOS DMG packaging.
+For Mac App Store distribution, signing/notarization/sandbox entitlements are still required.
+# timestack

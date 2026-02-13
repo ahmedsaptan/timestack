@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
-use std::process::Command;
+use rusqlite::{params, Connection, OptionalExtension};
 use tauri::Manager;
 
 fn db_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -15,49 +15,43 @@ fn db_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
   Ok(dir.join("timestack.db"))
 }
 
-fn run_sqlite(app: &tauri::AppHandle, sql: &str) -> Result<String, String> {
+fn open_db(app: &tauri::AppHandle) -> Result<Connection, String> {
   let path = db_path(app)?;
-
-  let output = Command::new("sqlite3")
-    .arg(path.as_os_str())
-    .arg(sql)
-    .output()
-    .map_err(|error| format!("failed to execute sqlite3 command: {error}"))?;
-
-  if !output.status.success() {
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    return Err(format!("sqlite3 command failed: {}", stderr.trim()));
-  }
-
-  String::from_utf8(output.stdout)
-    .map_err(|error| format!("sqlite3 output was not valid UTF-8: {error}"))
+  Connection::open(path).map_err(|error| format!("failed to open sqlite database: {error}"))
 }
 
-fn ensure_schema(app: &tauri::AppHandle) -> Result<(), String> {
-  run_sqlite(
-    app,
+fn ensure_schema(connection: &Connection) -> Result<(), String> {
+  connection
+    .execute_batch(
     "CREATE TABLE IF NOT EXISTS app_state (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       data TEXT NOT NULL,
       updated_at INTEGER NOT NULL
     );",
-  )?;
+    )
+    .map_err(|error| format!("failed to ensure sqlite schema: {error}"))?;
 
   Ok(())
 }
 
 #[tauri::command]
 fn load_state(app: tauri::AppHandle) -> Result<Option<String>, String> {
-  ensure_schema(&app)?;
+  let connection = open_db(&app)?;
+  ensure_schema(&connection)?;
 
-  let output = run_sqlite(&app, "SELECT data FROM app_state WHERE id = 1 LIMIT 1;")?;
-  let data = output.trim_end_matches(|c| c == '\r' || c == '\n');
+  let data: Option<String> = connection
+    .query_row("SELECT data FROM app_state WHERE id = 1 LIMIT 1;", [], |row| row.get(0))
+    .optional()
+    .map_err(|error| format!("failed to load app state: {error}"))?;
 
-  if data.is_empty() {
-    return Ok(None);
+  if let Some(value) = data {
+    if value.trim().is_empty() {
+      return Ok(None);
+    }
+    return Ok(Some(value));
   }
 
-  Ok(Some(data.to_string()))
+  Ok(None)
 }
 
 #[tauri::command]
@@ -65,18 +59,20 @@ fn save_state(app: tauri::AppHandle, data: String) -> Result<(), String> {
   serde_json::from_str::<serde_json::Value>(&data)
     .map_err(|error| format!("invalid state payload (must be JSON): {error}"))?;
 
-  ensure_schema(&app)?;
+  let connection = open_db(&app)?;
+  ensure_schema(&connection)?;
 
-  let escaped_data = data.replace('\'', "''");
-  let statement = format!(
-    "INSERT INTO app_state (id, data, updated_at)
-     VALUES (1, '{escaped_data}', CAST(strftime('%s', 'now') AS INTEGER))
-     ON CONFLICT(id) DO UPDATE SET
-       data = excluded.data,
-       updated_at = excluded.updated_at;"
-  );
+  connection
+    .execute(
+      "INSERT INTO app_state (id, data, updated_at)
+       VALUES (1, ?1, CAST(strftime('%s', 'now') AS INTEGER))
+       ON CONFLICT(id) DO UPDATE SET
+         data = excluded.data,
+         updated_at = excluded.updated_at;",
+      params![data],
+    )
+    .map_err(|error| format!("failed to save app state: {error}"))?;
 
-  run_sqlite(&app, &statement)?;
   Ok(())
 }
 
